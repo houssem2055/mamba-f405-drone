@@ -1,38 +1,38 @@
-# 🦀 MAMBA F405 MK2 V2 — نواة التحكم الاحترافية بلغة Rust (`no_std`)
+# 🦀 MAMBA F405 MK2 V2 — Rust (`no_std`) Flight Control Stack
 
-حزمة `mamba_f405_core` هي منظومة طيران متكاملة مكتوبة بلغة **Rust (`#![no_std]`)** لتعمل بكفاءة عالية على المتحكمات الدقيقة (`STM32F405`) وكذلك كمحاكي وتطبيق سطح مكتب (`.exe`) على الحاسوب.
+The `mamba_f405_core` crate is a `#![no_std]` flight control, Edge-AI, and global-connectivity stack written in **Rust**, targeting both embedded microcontrollers (`STM32F405`) and host desktop simulation / GCS binaries (`.exe`).
 
 ---
 
-## 📂 هيكل الملفات والوحدات (`src/`)
+## 📂 Crate Structure (`src/`)
 
-| الملف | الوظيفة الهندسية |
+| File | Engineering Role |
 | :--- | :--- |
-| `src/lib.rs` | نقطة الدخول الرئيسية للمكتبة وتصدير جميع الوحدات بدون اعتماد على `std`. |
-| `src/biquad.rs` | مرشحات رقمية من الدرجة الثانية (`90 Hz LPF`, `220 Hz Notch`, `70 Hz D-LPF`) بصيغة *Transposed Direct Form II*. |
-| `src/mahony.rs` | مقدّر الزوايا الرباعي **Quaternion Mahony AHRS** (خالي من *Gimbal Lock* أثناء الشقلبات `360°`). |
-| `src/tiny_nn.rs` | محرك الشبكة العصبية المدمجة **TinyMLP (`6→12→8→3`)** مع التكيف المباشر الآمن (*Lyapunov $\sigma$-modification*). |
-| `src/flight_controller.rs` | متحكم الطيران `1 kHz` (`Acro / Angle / Horizon` + `Rate PID` + `AI PID` + `TPA` + `Vbat Comp` + `Airmode`). |
-| `src/ai_fault_detector.rs` | كاشف الأعطال بالنافذة الدائرية (`32 ms`) لتصنيف: `Normal`, `PropVibration`, `MotorLoss`, `Collision`. |
-| `src/lora_link.rs` | بروتوكول اتصال **LoRa** مضغوط (`16 bytes`) محمي بـ `CRC-16/CCITT` للمدى الطويل. |
-| `src/gps_nmea.rs` | محلل جمل الأقمار الصناعية **GPS NMEA (`$GPGGA` / `$GNGGA`)** لاستخراج الإحداثيات والارتفاع. |
-| `src/global_link.rs` | مدير الاتصال العالمي (`GlobalLinkManager`) مع التحويل التلقائي: **4G LTE $\leftarrow$ Satellite $\leftarrow$ LoRa**. |
-| `src/rth_alt_hold.rs` | نظام العودة التلقائية إلى نقطة الإقلاع (**RTH**) وتثبيت الارتفاع (**AltHold**). |
-| `src/bin/sim_cli.rs` | محاكي سطر الأوامر `1 kHz` لاختبار الطيران تحت عاصفة رياح قوية. |
-| `src/bin/mamba_gcs_pro.rs` | تطبيق سطح المكتب المستقل **`mamba_gcs_pro.exe`** بواجهة Figma-style + بث UDP حي لـ Unity. |
+| `src/lib.rs` | `#![no_std]` crate root exporting all flight, AI, and communications modules. |
+| `src/biquad.rs` | 2nd-order digital filters (`90 Hz LPF`, `220 Hz Notch`, `70 Hz D-LPF`) in *Transposed Direct Form II*. |
+| `src/mahony.rs` | Singularity-free Quaternion **Mahony AHRS** (immune to gimbal lock during `360°` flips). |
+| `src/tiny_nn.rs` | Embedded **TinyMLP (`6→12→8→3`)** engine with Lyapunov-safe $\sigma$-modification online adaptation. |
+| `src/flight_controller.rs` | `1 kHz` flight controller (`Acro / Angle / Horizon` + `Rate PID` + `AI PID` + `TPA` + `Vbat` + `Airmode`). |
+| `src/ai_fault_detector.rs` | `32 ms` rolling-window 4-class fault detector (`Normal`, `PropVibration`, `MotorLoss`, `Collision`). |
+| `src/lora_link.rs` | Compact `16-byte` **LoRa** telemetry & command protocol protected by `CRC-16/CCITT`. |
+| `src/gps_nmea.rs` | **GPS NMEA (`$GPGGA` / `$GNGGA`)** sentence parser for coordinates, satellites, and altitude. |
+| `src/global_link.rs` | `GlobalLinkManager` with automatic failover: **4G LTE $\rightarrow$ Satellite $\rightarrow$ LoRa**. |
+| `src/rth_alt_hold.rs` | Autonomous Return-to-Home (**RTH**) and Baro+Accel Altitude Hold (**AltHold**). |
+| `src/bin/sim_cli.rs` | `1 kHz` CLI simulator for testing hurricane-level crosswind disturbance rejection. |
+| `src/bin/mamba_gcs_pro.rs` | Standalone **`mamba_gcs_pro.exe`** Figma-style Desktop GCS + live Unity UDP bridge (`127.0.0.1:9005`). |
 
 ---
 
-## 🧪 تشغيل الاختبارات والتطبيق التنفيذي
+## 🧪 Build, Test & Run
 
 ```powershell
-# تشغيل جميع اختبارات الوحدة (9 اختبارات)
+# Run all 9 unit & disturbance-rejection tests
 cargo test
 
-# تشغيل محاكي العاصفة في الطرفية
+# Run the 1 kHz hurricane CLI simulator
 cargo run --bin sim_cli
 
-# بناء وتشغيل تطبيق سطح المكتب الاحترافي (.exe)
+# Build and launch the standalone Desktop GCS (.exe)
 cargo build --release --bin mamba_gcs_pro
 .\target\release\mamba_gcs_pro.exe
 ```

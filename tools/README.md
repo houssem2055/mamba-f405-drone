@@ -1,10 +1,10 @@
-# 📡 أدوات المحطة الأرضية وتطبيق الهاتف (`tools/`)
+# 📡 Ground Control Stations & Mobile Pilot App (`tools/`)
 
-يضم مجلد `tools/` جميع واجهات المراقبة والتحكم الأرضية بالدرون:
+The `tools/` directory provides ground-station interfaces for telemetry, PID tuning, and mobile flight control:
 
-| الأداة | الوصف وطريقة التشغيل |
+| Tool | Description & Usage |
 | :--- | :--- |
-| **[mobile_app.py](mobile_app.py)** | **تطبيق الهاتف (PWA)**: واجهة تحكم باللمس ثنائية العصا + أفق اصطناعي حي + أشرطة المحركات + `ARM/MODE/RTH`. شغّله بالأمر:<br>`python tools/mobile_app.py` ثم افتح `http://<PC_IP>:8085` من متصفح الهاتف وثبّته على الشاشة الرئيسية. |
-| **[web_gcs.py](web_gcs.py)** | **محطة الويب (Betaflight-Style)**: ضبط الـ 13 معامل للـ PID، اختبار المحركات، والـ CLI.<br>`python tools/web_gcs.py --sim` (أو `--port COMx` للبطاقة الحقيقية). |
-| **[test_serial.py](test_serial.py)** | **مسجل الرحلة CSV**: قراءة حزم `$TLM` و`$AI` عبر USB وحفظها في `flight_log.csv`.<br>`python tools/test_serial.py` |
-| **[gcs_dashboard.py](gcs_dashboard.py)** | لوحة قياس ومراقبة تفاعلية لسطح المكتب بلغة Python. |
+| **[mobile_app.py](mobile_app.py)** | **Mobile Pilot App (PWA)**: Dual virtual touch joysticks, live Artificial Horizon, `M1..M4` motor bars, and `ARM / MODE / RTH` controls.<br>Run `python tools/mobile_app.py`, open `http://<PC_IP>:8085` on your phone, and tap **Add to Home Screen**. |
+| **[web_gcs.py](web_gcs.py)** | **Betaflight-Style Web Configurator**: 13-parameter PID & AI tuning, motor test sliders, and interactive CLI.<br>Run `python tools/web_gcs.py --sim` (or `--port COMx` for hardware). |
+| **[test_serial.py](test_serial.py)** | **CSV Flight Logger**: Streams `$TLM` and `$AI` packets over USB serial and saves `flight_log.csv`.<br>Run `python tools/test_serial.py`. |
+| **[gcs_dashboard.py](gcs_dashboard.py)** | Python desktop telemetry dashboard. |

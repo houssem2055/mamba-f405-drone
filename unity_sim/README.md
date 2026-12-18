@@ -1,23 +1,23 @@
-# 🎮 محاكاة الطيران ثلاثية الأبعاد الواقعية — Unity (`unity_sim/`)
+# 🎮 Realistic 3D Flight Simulation — Unity (`unity_sim/`)
 
-يوفر ملف [MambaDroneController.cs](MambaDroneController.cs) محرك فيزياء `6-DOF` متكامل لتمثيل درون **MAMBA F405 MK2 V2** داخل **Unity 3D** مع طريقتين للتشغيل:
-
----
-
-## ⚙️ أوضاع التشغيل
-
-1. **وضع الفيزياء المستقل (`useExternalUdpTelemetry = false`)**:
-   - يحاكي كتلة الدرون (`0.65 kg`)، خلط المحركات الأربعة (`Quad-X`)، دوران المراوح، وهبوط جهد بطارية `4S LiPo`.
-   - يدعم حقن رياح وعزم إعصار مباشر (`windForceN`, `windTorqueNm`) من نافذة Inspector.
-   - التحكم: `WASD / الأسهم` للميلان، `Space / LeftShift` للخانق، `Q / E` للدوران (`Yaw`).
-
-2. **وضع الربط الحي مع Rust (`useExternalUdpTelemetry = true`)**:
-   - يستقبل زوايا الدوران الحية عبر **UDP** على المنفذ `127.0.0.1:9005` مباشرة من تطبيق سطح المكتب `mamba_gcs_pro.exe`.
-   - يعرض حركات الـ `AI PID` الحقيقية على المجسم ثلاثي الأبعاد في الوقت الحقيقي.
+[MambaDroneController.cs](MambaDroneController.cs) provides a `6-DOF` rigid-body quadcopter physics controller and HUD for **Unity 3D**, supporting two operating modes:
 
 ---
 
-## 🚀 خطوات الإعداد في Unity
-1. افتح مشروع **3D (URP)** في Unity Editor.
-2. اسحب `MambaDroneController.cs` إلى مجلد `Assets/`.
-3. أرفق السكريبت بمجسم الدرون (يضيف `Rigidbody` تلقائياً)، ثم اضغط **Play**.
+## ⚙️ Operating Modes
+
+1. **Standalone Unity 6-DOF Physics (`useExternalUdpTelemetry = false`)**:
+   - Models `0.65 kg` mass, `Quad-X` motor mixing, spinning propeller visuals, and `4S LiPo` voltage sag.
+   - Supports live hurricane wind & torque injection (`windForceN`, `windTorqueNm`) in the Unity Inspector.
+   - Controls: `WASD / Arrow Keys` (Roll/Pitch), `Space / LeftShift` (Throttle), `Q / E` (Yaw).
+
+2. **Live Rust UDP Telemetry Bridge (`useExternalUdpTelemetry = true`)**:
+   - Listens on UDP `127.0.0.1:9005` for live attitude packets from `mamba_gcs_pro.exe`.
+   - Mirrors real-time `AI PID` stabilization on the 3D drone model.
+
+---
+
+## 🚀 Unity Setup
+1. Create or open a **3D (URP)** project in Unity Editor.
+2. Drag `MambaDroneController.cs` into `Assets/`.
+3. Attach the script to your drone GameObject (automatically adds `Rigidbody`) and press **Play**.
