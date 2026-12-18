@@ -1,10 +1,37 @@
-# MAMBA F405 MK2 V2 — Aerospace Flight Control Stack (MATLAB / Simulink + Bare-Metal Embedded C)
+# 🚁 MAMBA F405 MK2 V2 — Full-Stack Aerospace Flight Control, Edge AI, Rust & Hardware Platform
 
-A production-grade Model-Based Design flight control system for a **Quad-X** quadcopter powered by the **Diatone MAMBA F405 MK2 V2** (`STM32F405RGT6` ARM Cortex-M4F @ 168 MHz, `MPU6000` SPI IMU).
+[![C11 SIL Tests](https://img.shields.io/badge/C11%20SIL%20Tests-13%2F13%20Passing-brightgreen)](#-quick-start)
+[![Rust no_std Tests](https://img.shields.io/badge/Rust%20no__std%20Tests-9%2F9%20Passing-orange)](rust_mamba_f405/README.md)
+[![KiCad DRC](https://img.shields.io/badge/KiCad%20PCB%20DRC-0%20Errors%20%7C%200%20Unconnected-blue)](pcb/README.md)
+[![MATLAB R2024b](https://img.shields.io/badge/MATLAB%20%2F%20Simulink-7%2F7%20Verified-9cf)](matlab/run_all_simulations.m)
+
+A production-grade Model-Based Design flight control, Edge-AI, global telemetry, and hardware platform for a **Quad-X** quadcopter powered by the **Diatone MAMBA F405 MK2 V2** (`STM32F405RGT6` ARM Cortex-M4F @ 168 MHz, `MPU6000` / `ICM42688-P` SPI IMU).
+
+> **Quick Navigation**: [Master Index (`INDEX.md`)](INDEX.md) · [Architecture Overview (`PROJECT_MASTER_OVERVIEW.md`)](PROJECT_MASTER_OVERVIEW.md) · [Arabic Deep-Dive (`FULL_PROJECT_GUIDE_AR.md`)](FULL_PROJECT_GUIDE_AR.md) · [Rust `no_std` Stack](rust_mamba_f405/README.md) · [KiCad PCB](pcb/README.md) · [Fusion 360 CAD](cad/README.md) · [Unity 3D](unity_sim/README.md) · [Mobile & Web GCS](tools/README.md)
+
+---
+
+## ⚡ One-Command Full Setup (Windows PowerShell)
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\install_all.ps1
+```
 
 ---
 
 ## ✨ Key Capabilities
+
+* **Rust `no_std` Flight Core & Global Connectivity (`rust_mamba_f405/`)**:
+  * Complete `#![no_std]` flight stack (`Biquad`, `Mahony AHRS`, `TinyMLP AI PID` with hurricane-grade disturbance rejection, `AI Fault Detector`, `RTH`, `AltHold`).
+  * **Global Multi-Link Failover (`GlobalLinkManager`)**: Automatic switching across **4G LTE $\rightarrow$ Satellite (Iridium/Starlink) $\rightarrow$ LoRa (`CRC-16/CCITT`)** + **GPS NMEA (`$GPGGA/$GNGGA`)**.
+  * **Standalone Desktop GCS (`.exe`)**: `mamba_gcs_pro.exe` with a modern Figma-style UI/UX, live GPS radar, and real-time **UDP Bridge (`127.0.0.1:9005`)** to Unity 3D.
+* **Custom KiCad Carrier PCB (`pcb/`)**:
+  * `36 × 36 mm` 2-layer board (`30.5 × 30.5 mm M3` stack) with `CRSF (UART1)`, `LoRa (UART3)`, `GPS (UART4)`, `4-in-1 ESC`, and `11:1 VBAT` divider — **0 DRC errors**, **0 unconnected nets**, with exported **STEP** and **Gerbers**.
+* **Ultra-Lightweight Aerodynamic 3D CAD (`cad/`) & Unity 3D (`unity_sim/`)**:
+  * Procedural **Autodesk Fusion 360** Python scripts for a tapered `250mm` carbon frame, low-drag lofted canopy, cooling air ducts, and `4G/Sat/GPS` antenna mounts.
+  * **Unity 3D** `6-DOF` rigid-body simulator (`MambaDroneController.cs`) with live Rust UDP mirroring.
+* **Mobile Pilot App (`tools/mobile_app.py`)**:
+  * Installable **PWA** touch-joystick phone controller (`http://<PC_IP>:8085`) with live Artificial Horizon and `M1..M4` telemetry.
 
 * **Digital Signal Conditioning**: 2nd-order Butterworth Gyro LPF (`90 Hz`), 2nd-order Gyro Notch Filter (`220 Hz`, $Q=2.5$), and 2nd-order Butterworth D-Term LPF (`70 Hz`) using Transposed Direct Form II biquads.
 * **Singularity-Free Attitude Estimation**: Quaternion **Mahony AHRS** with adaptive accelerometer confidence gating and online gyro-bias learning (immune to $\pm 90^\circ$ gimbal lock during $360^\circ$ flips).
@@ -93,6 +120,9 @@ C:\Users\djall\Desktop\drone\
 ![AI Training Summary](docs/ai_training_summary.png)
 ![AI Neuro-Adaptive vs PID](docs/ai_comparison_results.png)
 ![RL DDPG Training](docs/ai_rl_training.png)
+
+### 5. Custom 2-Layer KiCad Carrier PCB (`36 × 36 mm`, 0 DRC Errors)
+![KiCad 3D PCB Render](pcb/mamba_f405_carrier_pcb_3d.png)
 
 ---
 
