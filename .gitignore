@@ -29,3 +29,5 @@ tests/sil_c_results.csv
 Thumbs.db
 .vscode/
 .idea/
+
+rust_mamba_f405/target/

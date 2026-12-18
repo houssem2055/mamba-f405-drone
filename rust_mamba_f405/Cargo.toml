@@ -1,0 +1,12 @@
+[package]
+name = "mamba_f405_core"
+version = "0.2.0"
+edition = "2021"
+description = "MAMBA F405 MK2 V2 no_std Flight Controller + TinyMLP AI PID in Rust"
+
+[lib]
+name = "mamba_f405_core"
+path = "src/lib.rs"
+
+[dependencies]
+libm = "0.2"
