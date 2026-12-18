@@ -1,6 +1,7 @@
 use mamba_f405_core::{
-    AiFaultClass, AiFaultDetector, BiquadFilter, BiquadType, FlightController, FlightMode,
-    GpsNmeaParser, ImuData, LoraLink, LoraTelemetryPayload, MahonyAhrs, MotorOutputs, RcChannels,
+    AiFaultClass, AiFaultDetector, AltHoldController, BiquadFilter, BiquadType, FlightController,
+    FlightMode, GlobalLinkManager, GpsNmeaParser, ImuData, LinkHealth, LinkTransport, LoraLink,
+    LoraTelemetryPayload, MahonyAhrs, MotorOutputs, RcChannels, RthController, RthState,
 };
 
 #[test]
@@ -153,4 +154,32 @@ fn test_gps_nmea_gga_parser() {
     assert!((f.lat_deg - 36.75).abs() < 1e-4);
     assert!((f.lon_deg - 3.05).abs() < 1e-4);
     assert!((f.alt_m - 54.2).abs() < 0.1);
+}
+
+#[test]
+fn test_global_link_4g_sat_lora_failover() {
+    let mut mgr = GlobalLinkManager::new(1500);
+    let h_4g = LinkHealth { lte_4g_ok: true, lte_rssi_dbm: -75, sat_ok: true, sat_latency_ms: 480, lora_ok: true, lora_rssi_dbm: -62 };
+    assert_eq!(mgr.select_best_link(&h_4g, 100), LinkTransport::Lte4G);
+
+    let h_sat = LinkHealth { lte_4g_ok: false, lte_rssi_dbm: -120, sat_ok: true, sat_latency_ms: 480, lora_ok: true, lora_rssi_dbm: -62 };
+    assert_eq!(mgr.select_best_link(&h_sat, 200), LinkTransport::Satellite);
+
+    let h_lora = LinkHealth { lte_4g_ok: false, lte_rssi_dbm: -120, sat_ok: false, sat_latency_ms: 0, lora_ok: true, lora_rssi_dbm: -70 };
+    assert_eq!(mgr.select_best_link(&h_lora, 300), LinkTransport::LoRa);
+}
+
+#[test]
+fn test_rth_and_alt_hold_controllers() {
+    let mut alt = AltHoldController::new(10.0);
+    alt.target_alt_m = 15.0;
+    let delta = alt.update(true, 10.0, 0.0, 0.01);
+    assert!(delta > 0.0, "AltHold should command positive throttle to climb");
+
+    let mut rth = RthController::new();
+    let _ = rth.update(true, true, true, 36.75, 3.05, 10.0); // Set home
+    let out = rth.update(true, false, true, 36.751, 3.051, 35.0);
+    assert!(out.active);
+    assert_eq!(out.state, RthState::Return);
+    assert!(out.dist_to_home_m > 50.0);
 }

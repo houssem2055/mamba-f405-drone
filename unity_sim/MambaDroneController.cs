@@ -1,12 +1,19 @@
+using System;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using System.Threading;
 using UnityEngine;
 
 /// <summary>
-/// MAMBA F405 Pro 6-DOF Quad-X Physics + Cascaded PID + Hurricane Simulator for Unity
-/// Attach to Drone GameObject with Rigidbody (Mass = 0.65 kg).
+/// MAMBA F405 Pro 6-DOF Quad-X Physics + Cascaded PID + Live Rust UDP Bridge (127.0.0.1:9005)
 /// </summary>
 [RequireComponent(typeof(Rigidbody))]
 public class MambaDroneController : MonoBehaviour
 {
+    [Header("Live Rust GCS UDP Bridge")]
+    public bool useExternalUdpTelemetry = false;
+    public int udpPort = 9005;
     [Header("Airframe & Propulsion")]
     public float massKg = 0.65f;
     public float armLengthM = 0.125f;
@@ -31,6 +38,9 @@ public class MambaDroneController : MonoBehaviour
 
     private Rigidbody _rb;
     private float _throttle = 0.45f;
+    private UdpClient _udp;
+    private Thread _udpThread;
+    private Vector3 _udpEulerDeg;
 
     void Start()
     {
@@ -38,7 +48,36 @@ public class MambaDroneController : MonoBehaviour
         _rb.mass = massKg;
         _rb.linearDamping = 0.18f;
         _rb.angularDamping = 0.45f;
+
+        if (useExternalUdpTelemetry)
+        {
+            _udp = new UdpClient(udpPort);
+            _udpThread = new Thread(() =>
+            {
+                IPEndPoint ep = new IPEndPoint(IPAddress.Any, udpPort);
+                while (_udp != null)
+                {
+                    try
+                    {
+                        byte[] data = _udp.Receive(ref ep);
+                        string[] p = Encoding.UTF8.GetString(data).Split(',');
+                        if (p.Length >= 3)
+                        {
+                            float.TryParse(p[1], out float pitch);
+                            float.TryParse(p[2], out float yaw);
+                            float.TryParse(p[0], out float roll);
+                            _udpEulerDeg = new Vector3(pitch, yaw, -roll);
+                        }
+                    }
+                    catch { break; }
+                }
+            });
+            _udpThread.IsBackground = true;
+            _udpThread.Start();
+        }
     }
+
+    void OnDestroy() { _udp?.Close(); _udp = null; }
 
     void Update()
     {
@@ -57,6 +96,11 @@ public class MambaDroneController : MonoBehaviour
 
     void FixedUpdate()
     {
+        if (useExternalUdpTelemetry)
+        {
+            transform.localEulerAngles = _udpEulerDeg;
+            return;
+        }
         float rollIn = Input.GetAxis("Horizontal");
         float pitchIn = Input.GetAxis("Vertical");
         float yawIn = (Input.GetKey(KeyCode.E) ? 1f : 0f) - (Input.GetKey(KeyCode.Q) ? 1f : 0f);
