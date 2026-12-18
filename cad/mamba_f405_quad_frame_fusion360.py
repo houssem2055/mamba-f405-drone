@@ -1,12 +1,11 @@
 """
-Autodesk Fusion 360 Python API Script
-Generates a Pro 250mm Quad-X Drone Frame for MAMBA F405 MK2 V2 + GPS/LoRa Mounts.
-
-How to run in Fusion 360:
-  1. Open Autodesk Fusion 360
-  2. Press Shift + S (Scripts and Add-Ins)
-  3. Click '+' next to "My Scripts" -> select this file's folder (cad/)
-  4. Select 'mamba_f405_quad_frame_fusion360' and click 'Run'
+Autodesk Fusion 360 Python API Script (Pro 3D Assembly)
+Generates a complete 250mm Quad-X Carbon-Fiber Drone Frame:
+  - 4.0mm Bottom Carbon Plate + Quad-X Arms
+  - 2.0mm Top Carbon Plate
+  - 4x Aluminum M3 Standoffs (25mm)
+  - 30.5x30.5mm MAMBA F405 Stack Holes + 16x19mm Motor Mounts
+  - Front FPV Camera Mount + Rear GPS/LoRa Mast (35mm)
 """
 
 import math
@@ -28,61 +27,56 @@ def run(context):
         design = adsk.fusion.Design.cast(app.activeProduct)
         root = design.rootComponent
 
-        # Parameters (Fusion 360 internal units are cm: 1 cm = 10 mm)
-        arm_radius_cm = 12.5      # 250mm diagonal wheelbase (125mm center-to-motor)
-        plate_thick_cm = 0.40     # 4.0mm bottom carbon-fiber plate
-        fc_mount_half_cm = 1.525  # 30.5mm x 30.5mm M3 stack spacing
-        m3_rad_cm = 0.16          # 3.2mm M3 hole
-        motor_mount_r1_cm = 0.80  # 16mm motor pattern
-        motor_mount_r2_cm = 0.95  # 19mm motor pattern
+        arm_radius_cm = 12.5
+        plate_thick_cm = 0.40
+        top_plate_thick_cm = 0.20
+        standoff_h_cm = 2.50
+        fc_mount_half_cm = 1.525
+        m3_rad_cm = 0.16
+        motor_r1_cm = 0.80
+        motor_r2_cm = 0.95
 
-        # 1. Create Main Bottom Plate + 4 Quad-X Arms
         sketches = root.sketches
+        extrudes = root.features.extrudeFeatures
         xy_plane = root.xYConstructionPlane
+
+        # 1. Bottom Carbon Plate + 4 Arms
         base_sketch = sketches.add(xy_plane)
-        base_sketch.name = "QuadX_250mm_Base"
+        base_sketch.name = "QuadX_Bottom_Plate"
+        base_sketch.sketchCurves.sketchLines.addTwoPointRectangle(
+            adsk.core.Point3D.create(-4.2, -3.0, 0),
+            adsk.core.Point3D.create(4.2, 3.0, 0),
+        )
 
-        # Center hub (80mm x 60mm)
-        p1 = adsk.core.Point3D.create(-4.0, -3.0, 0)
-        p2 = adsk.core.Point3D.create(4.0, 3.0, 0)
-        base_sketch.sketchCurves.sketchLines.addTwoPointRectangle(p1, p2)
-
-        # 4 Quad-X motor pods at +/- 45 deg, +/- 135 deg
         angles_deg = [45.0, 135.0, -135.0, -45.0]
         for ang in angles_deg:
             rad = math.radians(ang)
             mx = arm_radius_cm * math.cos(rad)
             my = arm_radius_cm * math.sin(rad)
-            create_circle(base_sketch, mx, my, 1.6)  # 32mm motor pad
-
-            # Arm beam connecting center to motor pod
-            nx = -math.sin(rad) * 0.75
-            ny = math.cos(rad) * 0.75
-            a1 = adsk.core.Point3D.create(nx, ny, 0)
-            a2 = adsk.core.Point3D.create(mx + nx, my + ny, 0)
-            a3 = adsk.core.Point3D.create(mx - nx, my - ny, 0)
-            a4 = adsk.core.Point3D.create(-nx, -ny, 0)
+            create_circle(base_sketch, mx, my, 1.65)
+            nx = -math.sin(rad) * 0.80
+            ny = math.cos(rad) * 0.80
             lines = base_sketch.sketchCurves.sketchLines
-            lines.addByTwoPoints(a1, a2)
-            lines.addByTwoPoints(a2, a3)
-            lines.addByTwoPoints(a3, a4)
-            lines.addByTwoPoints(a4, a1)
+            p1 = adsk.core.Point3D.create(nx, ny, 0)
+            p2 = adsk.core.Point3D.create(mx + nx, my + ny, 0)
+            p3 = adsk.core.Point3D.create(mx - nx, my - ny, 0)
+            p4 = adsk.core.Point3D.create(-nx, -ny, 0)
+            lines.addByTwoPoints(p1, p2)
+            lines.addByTwoPoints(p2, p3)
+            lines.addByTwoPoints(p3, p4)
+            lines.addByTwoPoints(p4, p1)
 
-        # Extrude Base Plate + Arms
-        extrudes = root.features.extrudeFeatures
-        all_profiles = adsk.core.ObjectCollection.create()
+        all_prof = adsk.core.ObjectCollection.create()
         for prof in base_sketch.profiles:
-            all_profiles.add(prof)
-        ext_input = extrudes.createInput(
-            all_profiles, adsk.fusion.FeatureOperations.NewBodyFeatureOperation
-        )
-        ext_input.setDistanceExtent(False, adsk.core.ValueInput.createByReal(plate_thick_cm))
-        base_ext = extrudes.add(ext_input)
-        base_ext.bodies.item(0).name = "Carbon_Base_Frame_4mm"
+            all_prof.add(prof)
+        ext_in = extrudes.createInput(all_prof, adsk.fusion.FeatureOperations.NewBodyFeatureOperation)
+        ext_in.setDistanceExtent(False, adsk.core.ValueInput.createByReal(plate_thick_cm))
+        base_body = extrudes.add(ext_in).bodies.item(0)
+        base_body.name = "Bottom_Carbon_Plate_4mm"
 
-        # 2. Cut MAMBA F405 30.5x30.5mm M3 Stack Holes & Motor Holes
+        # 2. Cut FC Stack Holes, Motor Holes, and Battery Strap Slots
         hole_sketch = sketches.add(xy_plane)
-        hole_sketch.name = "FC_And_Motor_Holes"
+        hole_sketch.name = "Stack_And_Motor_Holes"
         for sx in (-fc_mount_half_cm, fc_mount_half_cm):
             for sy in (-fc_mount_half_cm, fc_mount_half_cm):
                 create_circle(hole_sketch, sx, sy, m3_rad_cm)
@@ -91,35 +85,63 @@ def run(context):
             rad = math.radians(ang)
             mx = arm_radius_cm * math.cos(rad)
             my = arm_radius_cm * math.sin(rad)
-            create_circle(hole_sketch, mx, my, 0.40)  # 8mm center shaft hole
+            create_circle(hole_sketch, mx, my, 0.40)
             for m_ang in (0.0, 90.0, 180.0, 270.0):
                 mr = math.radians(m_ang + ang)
-                r_pat = motor_mount_r1_cm if int(m_ang) % 180 == 0 else motor_mount_r2_cm
-                create_circle(hole_sketch, mx + r_pat * math.cos(mr), my + r_pat * math.sin(mr), m3_rad_cm)
+                rp = motor_r1_cm if int(m_ang) % 180 == 0 else motor_r2_cm
+                create_circle(hole_sketch, mx + rp * math.cos(mr), my + rp * math.sin(mr), m3_rad_cm)
 
-        cut_profiles = adsk.core.ObjectCollection.create()
+        cut_prof = adsk.core.ObjectCollection.create()
         for prof in hole_sketch.profiles:
-            cut_profiles.add(prof)
-        cut_input = extrudes.createInput(
-            cut_profiles, adsk.fusion.FeatureOperations.CutFeatureOperation
-        )
-        cut_input.setDistanceExtent(False, adsk.core.ValueInput.createByReal(plate_thick_cm + 0.1))
-        extrudes.add(cut_input)
+            cut_prof.add(prof)
+        cut_in = extrudes.createInput(cut_prof, adsk.fusion.FeatureOperations.CutFeatureOperation)
+        cut_in.setDistanceExtent(False, adsk.core.ValueInput.createByReal(plate_thick_cm + 0.1))
+        extrudes.add(cut_in)
 
-        # 3. Create Rear GPS + LoRa Mast Mount (Z = +3.5cm)
-        mast_sketch = sketches.add(xy_plane)
-        mast_sketch.name = "GPS_LoRa_Mast"
-        create_circle(mast_sketch, -3.2, 0.0, 0.5)  # 10mm mast base
-        mast_prof = mast_sketch.profiles.item(0)
-        mast_in = extrudes.createInput(
-            mast_prof, adsk.fusion.FeatureOperations.NewBodyFeatureOperation
+        # 3. 4x Aluminum Standoffs (25mm)
+        planes = root.constructionPlanes
+        pl_in = planes.createInput()
+        pl_in.setByOffset(xy_plane, adsk.core.ValueInput.createByReal(plate_thick_cm))
+        top_of_base = planes.add(pl_in)
+
+        stand_sketch = sketches.add(top_of_base)
+        stand_sketch.name = "Standoffs_Sketch"
+        standoff_coords = [(-3.6, -2.4), (-3.6, 2.4), (3.6, -2.4), (3.6, 2.4)]
+        for (sx, sy) in standoff_coords:
+            create_circle(stand_sketch, sx, sy, 0.25)
+
+        st_prof = adsk.core.ObjectCollection.create()
+        for prof in stand_sketch.profiles:
+            st_prof.add(prof)
+        st_in = extrudes.createInput(st_prof, adsk.fusion.FeatureOperations.NewBodyFeatureOperation)
+        st_in.setDistanceExtent(False, adsk.core.ValueInput.createByReal(standoff_h_cm))
+        extrudes.add(st_in)
+
+        # 4. Top Carbon Plate (2mm)
+        pl_top_in = planes.createInput()
+        pl_top_in.setByOffset(xy_plane, adsk.core.ValueInput.createByReal(plate_thick_cm + standoff_h_cm))
+        top_plane = planes.add(pl_top_in)
+
+        top_sketch = sketches.add(top_plane)
+        top_sketch.name = "Top_Carbon_Plate"
+        top_sketch.sketchCurves.sketchLines.addTwoPointRectangle(
+            adsk.core.Point3D.create(-4.2, -2.8, 0),
+            adsk.core.Point3D.create(4.2, 2.8, 0),
         )
+        top_in = extrudes.createInput(top_sketch.profiles.item(0), adsk.fusion.FeatureOperations.NewBodyFeatureOperation)
+        top_in.setDistanceExtent(False, adsk.core.ValueInput.createByReal(top_plate_thick_cm))
+        extrudes.add(top_in).bodies.item(0).name = "Top_Carbon_Plate_2mm"
+
+        # 5. Rear GPS + LoRa Mast (35mm)
+        mast_sketch = sketches.add(top_plane)
+        mast_sketch.name = "GPS_LoRa_Mast"
+        create_circle(mast_sketch, -3.5, 0.0, 0.45)
+        mast_in = extrudes.createInput(mast_sketch.profiles.item(0), adsk.fusion.FeatureOperations.NewBodyFeatureOperation)
         mast_in.setDistanceExtent(False, adsk.core.ValueInput.createByReal(3.5))
-        mast_ext = extrudes.add(mast_in)
-        mast_ext.bodies.item(0).name = "GPS_LoRa_Mast_35mm"
+        extrudes.add(mast_in).bodies.item(0).name = "GPS_LoRa_Mast_35mm"
 
         if ui:
-            ui.messageBox("MAMBA F405 250mm Quad-X 3D Frame generated successfully!")
+            ui.messageBox("MAMBA F405 Pro 3D Assembly (Top/Bottom Plates + Standoffs + GPS Mast) created!")
 
     except Exception:
         if ui:

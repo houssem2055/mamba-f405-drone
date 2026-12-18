@@ -1,52 +1,99 @@
 using UnityEngine;
 
 /// <summary>
-/// MAMBA F405 6-DOF Realistic Quad-X Drone Physics Controller for Unity
-/// Attach to a Drone GameObject with a Rigidbody (Mass = 0.65 kg).
+/// MAMBA F405 Pro 6-DOF Quad-X Physics + Cascaded PID + Hurricane Simulator for Unity
+/// Attach to Drone GameObject with Rigidbody (Mass = 0.65 kg).
 /// </summary>
 [RequireComponent(typeof(Rigidbody))]
 public class MambaDroneController : MonoBehaviour
 {
-    [Header("Physical Parameters (Matched with MATLAB init_drone_parameters.m)")]
+    [Header("Airframe & Propulsion")]
     public float massKg = 0.65f;
-    public float maxThrustN = 22.0f;
-    public float tiltLimitDeg = 45.0f;
+    public float armLengthM = 0.125f;
+    public float maxTotalThrustN = 24.0f;
+    public Transform[] propellerMeshes = new Transform[4];
+
+    [Header("Flight Mode & Cascaded PID")]
+    public bool angleMode = true;
+    public float maxTiltDeg = 45.0f;
     public float kpAngle = 6.0f;
     public float kpRate = 0.13f;
     public float kdRate = 0.0014f;
+    public float kpYaw = 0.50f;
 
-    [Header("Hurricane / Wind Disturbance")]
+    [Header("Hurricane Wind Disturbance (Newtons)")]
     public Vector3 windForceN = Vector3.zero;
+    public Vector3 windTorqueNm = Vector3.zero;
+
+    [Header("Live Telemetry")]
+    public float batteryVolts = 16.2f;
+    public float[] motorOutputs = new float[4];
 
     private Rigidbody _rb;
+    private float _throttle = 0.45f;
 
     void Start()
     {
         _rb = GetComponent<Rigidbody>();
         _rb.mass = massKg;
-        _rb.angularDamping = 0.5f;
+        _rb.linearDamping = 0.18f;
+        _rb.angularDamping = 0.45f;
+    }
+
+    void Update()
+    {
+        if (Input.GetKey(KeyCode.Space)) _throttle = Mathf.Clamp01(_throttle + Time.deltaTime * 0.5f);
+        if (Input.GetKey(KeyCode.LeftShift)) _throttle = Mathf.Clamp01(_throttle - Time.deltaTime * 0.5f);
+
+        for (int i = 0; i < propellerMeshes.Length; i++)
+        {
+            if (propellerMeshes[i] != null)
+            {
+                float dir = (i == 0 || i == 3) ? 1f : -1f;
+                propellerMeshes[i].Rotate(Vector3.up, dir * (600f + motorOutputs[i] * 1800f) * Time.deltaTime);
+            }
+        }
     }
 
     void FixedUpdate()
     {
-        float throttle = Mathf.Clamp01(Input.GetAxis("Vertical") * 0.5f + 0.5f);
-        float rollCmd = Input.GetAxis("Horizontal") * tiltLimitDeg * Mathf.Deg2Rad;
-        float pitchCmd = 0f;
+        float rollIn = Input.GetAxis("Horizontal");
+        float pitchIn = Input.GetAxis("Vertical");
+        float yawIn = (Input.GetKey(KeyCode.E) ? 1f : 0f) - (Input.GetKey(KeyCode.Q) ? 1f : 0f);
 
         Vector3 euler = transform.localEulerAngles;
         float rollRad = Mathf.DeltaAngle(0f, euler.z) * Mathf.Deg2Rad;
         float pitchRad = Mathf.DeltaAngle(0f, euler.x) * Mathf.Deg2Rad;
 
-        float rollRateDes = kpAngle * (rollCmd - rollRad);
-        float pitchRateDes = kpAngle * (pitchCmd - pitchRad);
+        Vector3 angVel = transform.InverseTransformDirection(_rb.angularVelocity);
+        float pDes = angleMode ? kpAngle * (-rollIn * maxTiltDeg * Mathf.Deg2Rad - rollRad) : -rollIn * 4.5f;
+        float qDes = angleMode ? kpAngle * (pitchIn * maxTiltDeg * Mathf.Deg2Rad - pitchRad) : pitchIn * 4.5f;
+        float rDes = yawIn * 3.5f;
 
-        Vector3 localAngVel = transform.InverseTransformDirection(_rb.angularVelocity);
-        float tauRoll = kpRate * (rollRateDes - localAngVel.z) - kdRate * localAngVel.z;
-        float tauPitch = kpRate * (pitchRateDes - localAngVel.x) - kdRate * localAngVel.x;
+        float uRoll = kpRate * (pDes - angVel.z) - kdRate * angVel.z;
+        float uPitch = kpRate * (qDes - angVel.x) - kdRate * angVel.x;
+        float uYaw = kpYaw * (rDes - angVel.y);
 
-        // Apply upward thrust + stabilizing torques + external wind
-        _rb.AddRelativeForce(Vector3.up * (throttle * maxThrustN));
-        _rb.AddRelativeTorque(new Vector3(tauPitch * 10f, 0f, tauRoll * 10f));
+        // Quad-X Motor Mixing
+        motorOutputs[0] = Mathf.Clamp01(_throttle - uRoll - uPitch - uYaw);
+        motorOutputs[1] = Mathf.Clamp01(_throttle - uRoll + uPitch + uYaw);
+        motorOutputs[2] = Mathf.Clamp01(_throttle + uRoll - uPitch + uYaw);
+        motorOutputs[3] = Mathf.Clamp01(_throttle + uRoll + uPitch - uYaw);
+
+        float avgThrust = 0.25f * (motorOutputs[0] + motorOutputs[1] + motorOutputs[2] + motorOutputs[3]);
+        _rb.AddRelativeForce(Vector3.up * (avgThrust * maxTotalThrustN));
+        _rb.AddRelativeTorque(new Vector3(uPitch * 8f, uYaw * 4f, uRoll * 8f));
         _rb.AddForce(windForceN);
+        _rb.AddTorque(windTorqueNm);
+
+        batteryVolts = Mathf.Max(13.8f, batteryVolts - avgThrust * 0.002f * Time.fixedDeltaTime);
+    }
+
+    void OnGUI()
+    {
+        GUI.Box(new Rect(12, 12, 260, 105), "MAMBA F405 Unity 6-DOF HUD");
+        GUI.Label(new Rect(22, 36, 240, 22), $"Throttle: {_throttle * 100f:F0}% | Vbat: {batteryVolts:F2}V");
+        GUI.Label(new Rect(22, 58, 240, 22), $"Motors: {motorOutputs[0]:F2} | {motorOutputs[1]:F2} | {motorOutputs[2]:F2} | {motorOutputs[3]:F2}");
+        GUI.Label(new Rect(22, 80, 240, 22), "Controls: WASD / Arrows, Space/Shift, Q/E");
     }
 }
